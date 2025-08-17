@@ -221,6 +221,36 @@ function ProgressBar({ currentStep, totalSteps = 3 }: { currentStep: number; tot
   );
 }
 
+// Bottom navigation component for mobile with action buttons only
+function BottomNavigation({ 
+  currentStep, 
+  flowType, 
+  actionButtons
+}: { 
+  currentStep: number | string; 
+  flowType: string;
+  actionButtons?: React.ReactNode;
+}) {
+  // Only show for step flows, not initial or final states
+  const shouldShow = flowType !== 'initial' && 
+                     currentStep !== 'final' && 
+                     currentStep !== 'offerAccepted' &&
+                     typeof currentStep === 'number';
+
+  if (!shouldShow) return null;
+
+  return (
+    <div className="md:hidden bg-white border-t border-gray-200 flex-shrink-0">
+      {/* Action buttons only */}
+      {actionButtons && (
+        <div className="p-4">
+          {actionButtons}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Common step header component
 function StepHeader({ title }: { title: string }) {
   return (
@@ -389,7 +419,7 @@ function StepOneContent({ formData, updateViaMigrateMate, updateRolesApplied, up
           onSelect={updateCompaniesInterviewed}
         />
 
-        <hr className="border-gray-300 my-6" />
+        <hr className="border-gray-300 my-6 hidden md:block" />
         
         <button
           onClick={onNext}
@@ -397,7 +427,7 @@ function StepOneContent({ formData, updateViaMigrateMate, updateRolesApplied, up
           {...getButtonProps(canContinue, 'w-full py-3 px-6')}
           className={`${getButtonProps(canContinue, 'w-full py-3 px-6').className} ${
             !canContinue ? 'cursor-not-allowed opacity-50' : ''
-          }`}
+          } hidden md:block`}
         >
           Continue
         </button>
@@ -450,7 +480,7 @@ function StepTwoContent({ formData, updateFeedback, onNext, canContinue, hasErro
           </p>
         )}
 
-        <hr className="border-gray-300 my-6" />
+        <hr className="border-gray-300 my-6 hidden md:block" />
         
         <button
           onClick={handleContinue}
@@ -458,7 +488,7 @@ function StepTwoContent({ formData, updateFeedback, onNext, canContinue, hasErro
             canContinue 
               ? 'text-white hover:opacity-90' 
               : 'bg-gray-400 text-white hover:bg-gray-400'
-          }`}
+          } hidden md:block`}
           style={canContinue ? { backgroundColor: '#9A6FFF' } : {}}
         >
           Continue
@@ -518,7 +548,7 @@ function StepThreeContent({ formData, updateCompanyProvidesLawyer, updateVisaTyp
           </div>
         )}
 
-        <hr className="border-gray-300 my-6" />
+        <hr className="border-gray-300 my-6 hidden md:block" />
         
         <button
           onClick={onNext}
@@ -526,7 +556,7 @@ function StepThreeContent({ formData, updateCompanyProvidesLawyer, updateVisaTyp
           {...getButtonProps(canContinue, 'w-full py-3 px-6')}
           className={`${getButtonProps(canContinue, 'w-full py-3 px-6').className} ${
             !canContinue ? 'cursor-not-allowed opacity-50' : ''
-          }`}
+          } hidden md:block`}
         >
           Complete cancellation
         </button>
@@ -670,10 +700,11 @@ function StillLookingStepOneContent({
 
       </div>
 
-      <hr className="border-gray-300 mb-6" />
+      <hr className="border-gray-300 mb-6 hidden md:block" />
 
       <GrayButton
         onClick={onOfferDeclined}
+        className="hidden md:block"
       >
         No thanks
       </GrayButton>
@@ -794,9 +825,9 @@ function StillLookingStepTwoContent({
           onSelect={updateStillLookingCompaniesInterviewed}
         />
 
-        <hr className="border-gray-300 my-6" />
+        <hr className="border-gray-300 my-6 hidden md:block" />
         
-        <div className="space-y-3">
+        <div className="space-y-3 hidden md:block">
           <OfferButton 
             onAccept={onOfferAccepted}
             showPrice={true}
@@ -976,9 +1007,9 @@ function StillLookingStepThreeContent({
           </div>
         )}
 
-        <hr className="border-gray-300 my-6" />
+        <hr className="border-gray-300 my-6 hidden md:block" />
         
-        <div className="space-y-3">
+        <div className="space-y-3 hidden md:block">
           <OfferButton 
             onAccept={onOfferAccepted}
             showPrice={true}
@@ -1093,6 +1124,115 @@ export default function CancellationPopup({
       logPopupOpened();
     }
   }, [isOpen, formHook.resetForm, logPopupOpened]);
+
+  // Get action buttons for mobile bottom navigation
+  const getActionButtons = () => {
+    const { formData } = formHook;
+    
+    if (formData.flowType === 'jobFound') {
+      if (formData.currentStep === 1) {
+        return (
+          <button
+            onClick={flowHook.handleJobFoundNext}
+            disabled={!validation.canJobFoundStep1Continue(formData)}
+            {...getButtonProps(validation.canJobFoundStep1Continue(formData), 'w-full py-3 px-6')}
+            className={`${getButtonProps(validation.canJobFoundStep1Continue(formData), 'w-full py-3 px-6').className} ${
+              !validation.canJobFoundStep1Continue(formData) ? 'cursor-not-allowed opacity-50' : ''
+            }`}
+          >
+            Continue
+          </button>
+        );
+      } else if (formData.currentStep === 2) {
+        return (
+          <button
+            onClick={flowHook.handleJobFoundNext}
+            className={`w-full py-3 px-6 rounded-lg transition-colors font-medium ${
+              validation.canJobFoundStep2Continue(formData)
+                ? 'text-white hover:opacity-90' 
+                : 'bg-gray-400 text-white hover:bg-gray-400'
+            }`}
+            style={validation.canJobFoundStep2Continue(formData) ? { backgroundColor: '#9A6FFF' } : {}}
+          >
+            Continue
+          </button>
+        );
+      } else if (formData.currentStep === 3) {
+        return (
+          <button
+            onClick={flowHook.handleJobFoundNext}
+            disabled={!validation.canJobFoundStep3Continue(formData)}
+            {...getButtonProps(validation.canJobFoundStep3Continue(formData), 'w-full py-3 px-6')}
+            className={`${getButtonProps(validation.canJobFoundStep3Continue(formData), 'w-full py-3 px-6').className} ${
+              !validation.canJobFoundStep3Continue(formData) ? 'cursor-not-allowed opacity-50' : ''
+            }`}
+          >
+            Complete cancellation
+          </button>
+        );
+      }
+    } else if (formData.flowType === 'stillLooking') {
+      if (formData.currentStep === 1) {
+        return (
+          <GrayButton onClick={flowHook.handleStillLookingOfferDeclined}>
+            No thanks
+          </GrayButton>
+        );
+      } else if (formData.currentStep === 2) {
+        return (
+          <div className="space-y-3">
+            <OfferButton 
+              onAccept={flowHook.handleStillLookingOfferAccepted}
+              showPrice={true}
+              discountDescription={flowHook.downsellOffer?.discountDescription || "50% off"}
+              discountedPrice={flowHook.downsellOffer?.discountedPrice || 12.50}
+              originalPrice={flowHook.downsellOffer?.originalPrice || 25}
+            />
+            <button
+              onClick={flowHook.handleStillLookingNext}
+              disabled={!validation.canStillLookingStep2Continue(formData)}
+              className={`w-full py-3 px-6 rounded-lg transition-colors font-medium ${
+                validation.canStillLookingStep2Continue(formData)
+                  ? 'bg-red-500 text-white hover:bg-red-600' 
+                  : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              Continue
+            </button>
+          </div>
+        );
+      } else if (formData.currentStep === 3) {
+        return (
+          <div className="space-y-3">
+            <OfferButton 
+              onAccept={flowHook.handleStillLookingOfferAccepted}
+              showPrice={true}
+              discountDescription={flowHook.downsellOffer?.discountDescription || "50% off"}
+              discountedPrice={flowHook.downsellOffer?.discountedPrice || 12.50}
+              originalPrice={flowHook.downsellOffer?.originalPrice || 25}
+            />
+            <button
+              onClick={() => {
+                if (!validation.validateStillLookingStep3(formData)) {
+                  return;
+                }
+                flowHook.handleStillLookingNext();
+              }}
+              className={`w-full py-3 px-6 rounded-lg transition-colors font-medium font-[family-name:var(--font-dm-sans)] ${
+                validation.canStillLookingStep3Continue(formData)
+                  ? 'text-white hover:opacity-90' 
+                  : 'bg-gray-400 text-white hover:bg-gray-400'
+              }`}
+              style={validation.canStillLookingStep3Continue(formData) ? { backgroundColor: '#9A6FFF' } : {}}
+            >
+              Complete cancellation
+            </button>
+          </div>
+        );
+      }
+    }
+    return null;
+  };
 
   // Render content based on current flow and step
   const renderContent = (isMobile = false) => {
@@ -1274,6 +1414,13 @@ export default function CancellationPopup({
               </div>
             </div>
           </div>
+          
+          {/* Mobile Bottom Navigation */}
+          <BottomNavigation 
+            currentStep={formHook.formData.currentStep}
+            flowType={formHook.formData.flowType}
+            actionButtons={getActionButtons()}
+          />
         </div>
         </div>
       </div>
