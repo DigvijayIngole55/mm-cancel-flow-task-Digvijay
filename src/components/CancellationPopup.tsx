@@ -684,13 +684,18 @@ function StillLookingStepOneContent({
 // Still Looking Offer Accepted Content - Final state for accepted offers
 function StillLookingOfferAcceptedContent({ 
   onFinish,
-  downsellOffer
+  downsellOffer,
+  billingInfo
 }: { 
   onFinish: () => void;
   downsellOffer?: {
     discountDescription: string;
     originalPrice: number;
     discountedPrice: number;
+  };
+  billingInfo?: {
+    daysUntilNextBilling: number;
+    nextBillingDate: string;
   };
 }) {
   const offer = downsellOffer || {
@@ -709,10 +714,10 @@ function StillLookingOfferAcceptedContent({
         </p>
         
         <p className="text-lg md:text-lg font-semibold text-gray-700 mb-2 font-[family-name:var(--font-dm-sans)]">
-          You've got XX days left on your current plan.
+          You've got {billingInfo?.daysUntilNextBilling || 'XX'} days left on your current plan.
         </p>
         <p className="text-lg md:text-lg font-semibold text-gray-700 mb-6 font-[family-name:var(--font-dm-sans)]">
-          Starting from XX date, your monthly payment will be ${offer.discountedPrice.toFixed(2)}.
+          Starting from {billingInfo?.nextBillingDate || 'XX date'}, your monthly payment will be ${offer.discountedPrice.toFixed(2)}.
         </p>
         <p className="text-sm italic text-gray-700 mb-2 font-[family-name:var(--font-dm-sans)]">
           You can cancel anytime before then.
@@ -1000,8 +1005,15 @@ function StillLookingStepThreeContent({
 }
 
 // Still Looking Final Content - Cancellation complete
-function StillLookingFinalContent({ onFinish }: { 
+function StillLookingFinalContent({ 
+  onFinish,
+  billingInfo
+}: { 
   onFinish: () => void;
+  billingInfo?: {
+    daysUntilNextBilling: number;
+    nextBillingDate: string;
+  };
 }) {
   return (
     <div className="text-left">
@@ -1014,7 +1026,7 @@ function StillLookingFinalContent({ onFinish }: {
         
         <div className="text-lg font-semibold font-semibold text-gray-700 font-[family-name:var(--font-dm-sans)]">
           <p>
-            Your subscription is set to end on XX date. 
+            Your subscription is set to end on {billingInfo?.nextBillingDate || 'XX date'}. 
           </p>
           <p>
             You'll still have full access until then. No further charges after that.
@@ -1179,12 +1191,14 @@ export default function CancellationPopup({
           <StillLookingOfferAcceptedContent 
             onFinish={handleClose}
             downsellOffer={flowHook.downsellOffer || undefined}
+            billingInfo={flowHook.billingInfo || undefined}
           />
         );
       } else if (formData.currentStep === 'final') {
         return (
           <StillLookingFinalContent 
             onFinish={handleClose}
+            billingInfo={flowHook.billingInfo || undefined}
           />
         );
       }

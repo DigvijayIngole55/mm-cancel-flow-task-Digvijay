@@ -1,7 +1,7 @@
 import { useCallback, useState, useEffect } from 'react';
 import { CancellationFormData, StepNumber, FlowType } from './useCancellationForm';
 import { useCancellationLogging } from './useCancellationLogging';
-import { saveCancellation, updateSubscriptionStatus, getUserSubscription, calculateDownsellOffer, getUserVariantOrAssign, DownsellOffer } from '../lib/cancellationService';
+import { saveCancellation, updateSubscriptionStatus, getUserSubscription, calculateDownsellOffer, getUserVariantOrAssign, DownsellOffer, calculateDaysUntilNextBilling, calculateNextBillingDate, formatBillingDate } from '../lib/cancellationService';
 
 interface UseCancellationFlowProps {
   formData: CancellationFormData;
@@ -29,6 +29,10 @@ export function useCancellationFlow({
   // State for subscription and downsell offer
   const [subscription, setSubscription] = useState<any>(null);
   const [downsellOffer, setDownsellOffer] = useState<DownsellOffer | null>(null);
+  const [billingInfo, setBillingInfo] = useState<{
+    daysUntilNextBilling: number;
+    nextBillingDate: string;
+  } | null>(null);
 
   // Load subscription data and generate downsell offer when user starts still looking flow
   useEffect(() => {
@@ -38,6 +42,16 @@ export function useCancellationFlow({
           const userSubscription = await getUserSubscription(userId);
           if (userSubscription) {
             setSubscription(userSubscription);
+            
+            // Calculate billing information
+            const daysUntilNext = calculateDaysUntilNextBilling(userSubscription.created_at);
+            const nextBillingDate = calculateNextBillingDate(userSubscription.created_at);
+            const formattedDate = formatBillingDate(nextBillingDate);
+            
+            setBillingInfo({
+              daysUntilNextBilling: daysUntilNext,
+              nextBillingDate: formattedDate
+            });
             
             // Get persistent variant for this user (or assign if first time)
             const variant = await getUserVariantOrAssign(userId);
@@ -263,6 +277,7 @@ export function useCancellationFlow({
     getStepTitle,
     shouldShowProgressBar,
     shouldShowBackButton,
-    downsellOffer
+    downsellOffer,
+    billingInfo
   };
 }

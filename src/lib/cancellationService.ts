@@ -289,6 +289,57 @@ export async function getUserVariantOrAssign(userId: string): Promise<DownsellVa
 }
 
 /**
+ * Calculate days until next billing date based on subscription creation date
+ */
+export function calculateDaysUntilNextBilling(createdAt: string): number {
+  const createdDate = new Date(createdAt);
+  const now = new Date();
+  const daysSinceCreation = Math.floor((now.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
+  const daysInCycle = 30; // Monthly billing cycle
+  const daysUntilNext = daysInCycle - (daysSinceCreation % daysInCycle);
+  
+  // If it's exactly the billing day, show 30 days until next
+  return daysUntilNext === 0 ? daysInCycle : daysUntilNext;
+}
+
+/**
+ * Calculate the next billing date based on subscription creation date
+ */
+export function calculateNextBillingDate(createdAt: string): Date {
+  const createdDate = new Date(createdAt);
+  const now = new Date();
+  const daysSinceCreation = Math.floor((now.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
+  const daysInCycle = 30;
+  const completedCycles = Math.floor(daysSinceCreation / daysInCycle);
+  
+  const nextBillingDate = new Date(createdDate);
+  nextBillingDate.setDate(createdDate.getDate() + ((completedCycles + 1) * daysInCycle));
+  
+  return nextBillingDate;
+}
+
+/**
+ * Format billing date for display (e.g., "January 15th")
+ */
+export function formatBillingDate(date: Date): string {
+  const options: Intl.DateTimeFormatOptions = { 
+    month: 'long', 
+    day: 'numeric'
+  };
+  
+  const formatted = date.toLocaleDateString('en-US', options);
+  
+  // Add ordinal suffix (1st, 2nd, 3rd, 4th, etc.)
+  const day = date.getDate();
+  const suffix = 
+    day % 10 === 1 && day !== 11 ? 'st' :
+    day % 10 === 2 && day !== 12 ? 'nd' :
+    day % 10 === 3 && day !== 13 ? 'rd' : 'th';
+  
+  return formatted.replace(/\d+/, `${day}${suffix}`);
+}
+
+/**
  * Format price for display
  */
 export function formatPrice(price: number): string {
