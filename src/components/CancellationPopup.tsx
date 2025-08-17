@@ -1,34 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
+import { useCancellationForm, CancellationFormData, VisaType } from '../hooks/useCancellationForm';
+import { useCancellationFlow } from '../hooks/useCancellationFlow';
+import { useCancellationLogging } from '../hooks/useCancellationLogging';
+import { useFormValidation } from '../hooks/useFormValidation';
 
 interface CancellationPopupProps {
   isOpen: boolean;
   onClose: () => void;
-}
-
-type FlowType = 'initial' | 'jobFound' | 'stillLooking';
-type StepNumber = 1 | 2 | 3 | 'final' | 'offerAccepted';
-type VisaType = 'h1b' | 'o1' | 'eb1' | 'eb2' | 'tn' | 'other';
-
-interface CancellationFormData {
-  flowType: FlowType;
-  currentStep: StepNumber;
-  viaMigrateMate: boolean | null;
-  rolesAppliedCount: string | null;
-  companiesEmailedCount: string | null;
-  companiesInterviewedCount: string | null;
-  feedback: string;
-  companyProvidesLawyer: boolean | null;
-  visaType: VisaType | null;
-  offerAccepted: boolean | null;
-  stillLookingRolesApplied: string | null;
-  stillLookingCompaniesEmailed: string | null;
-  stillLookingCompaniesInterviewed: string | null;
-  cancellationReason: string | null;
-  cancellationDescription: string;
-  timestamp: Date;
-  completedAt?: Date;
 }
 
 interface CancellationContentProps {
@@ -346,31 +326,15 @@ function CancellationImage({ isMobile = false }: { isMobile?: boolean }) {
 }
 
 // Step 1 Content - Job found congratulations + job search questions
-function StepOneContent({ formData, setFormData, onNext }: { 
-  formData: CancellationFormData; 
-  setFormData: React.Dispatch<React.SetStateAction<CancellationFormData>>;
+function StepOneContent({ formData, updateViaMigrateMate, updateRolesApplied, updateCompaniesEmailed, updateCompaniesInterviewed, onNext, canContinue }: { 
+  formData: any; 
+  updateViaMigrateMate: (value: boolean) => void;
+  updateRolesApplied: (value: string) => void;
+  updateCompaniesEmailed: (value: string) => void;
+  updateCompaniesInterviewed: (value: string) => void;
   onNext: () => void;
+  canContinue: boolean;
 }) {
-  const handleViaMM = (value: boolean) => {
-    setFormData(prev => ({ ...prev, viaMigrateMate: value }));
-  };
-
-  const handleRolesApplied = (value: string) => {
-    setFormData(prev => ({ ...prev, rolesAppliedCount: value }));
-  };
-
-  const handleCompaniesEmailed = (value: string) => {
-    setFormData(prev => ({ ...prev, companiesEmailedCount: value }));
-  };
-
-  const handleCompaniesInterviewed = (value: string) => {
-    setFormData(prev => ({ ...prev, companiesInterviewedCount: value }));
-  };
-
-  const canContinue = formData.viaMigrateMate !== null && 
-                     formData.rolesAppliedCount !== null && 
-                     formData.companiesEmailedCount !== null && 
-                     formData.companiesInterviewedCount !== null;
 
   return (
     <>
@@ -380,28 +344,28 @@ function StepOneContent({ formData, setFormData, onNext }: {
         <YesNoButtonGroup 
           question="Did you find this job with MigrateMate?*"
           selectedValue={formData.viaMigrateMate}
-          onSelect={handleViaMM}
+          onSelect={updateViaMigrateMate}
         />
 
         <ButtonGrid 
           question="How many roles did you apply for through Migrate Mate?*"
           options={['0', '1 - 5', '6 - 20', '20+']}
           selectedValue={formData.rolesAppliedCount}
-          onSelect={handleRolesApplied}
+          onSelect={updateRolesApplied}
         />
 
         <ButtonGrid 
           question="How many companies did you email directly?*"
           options={['0', '1 - 5', '6 - 20', '20+']}
           selectedValue={formData.companiesEmailedCount}
-          onSelect={handleCompaniesEmailed}
+          onSelect={updateCompaniesEmailed}
         />
 
         <ButtonGrid 
           question="How many different companies did you interview with?*"
           options={['0', '1 - 2', '3 - 5', '5+']}
           selectedValue={formData.companiesInterviewedCount}
-          onSelect={handleCompaniesInterviewed}
+          onSelect={updateCompaniesInterviewed}
         />
 
         <hr className="border-gray-300 my-6" />
@@ -422,23 +386,22 @@ function StepOneContent({ formData, setFormData, onNext }: {
 }
 
 // Step 2 Content - Feedback text area
-function StepTwoContent({ formData, setFormData, onNext }: { 
-  formData: CancellationFormData; 
-  setFormData: React.Dispatch<React.SetStateAction<CancellationFormData>>;
+function StepTwoContent({ formData, updateFeedback, onNext, canContinue, hasError, clearError }: { 
+  formData: any; 
+  updateFeedback: (value: string) => void;
   onNext: () => void;
+  canContinue: boolean;
+  hasError: boolean;
+  clearError: () => void;
 }) {
-  const [showError, setShowError] = useState(false);
   const handleFeedbackChange = (value: string) => {
-    setFormData(prev => ({ ...prev, feedback: value }));
-    setShowError(false); // Clear error when typing
+    updateFeedback(value);
+    if (hasError) clearError(); // Clear error when typing
   };
-
-  const canContinue = formData.feedback.trim().length >= 25;
-  const charCount = formData.feedback.length;
 
   const handleContinue = () => {
     if (!canContinue) {
-      setShowError(true);
+      // Validation will be handled by the validation hook
       return;
     }
     onNext();
@@ -460,7 +423,7 @@ function StepTwoContent({ formData, setFormData, onNext }: {
           minLength={25}
         />
 
-        {showError && formData.feedback.trim().length < 25 && (
+        {hasError && formData.feedback.trim().length < 25 && (
           <p className="text-sm text-red-500 mt-2 font-[family-name:var(--font-dm-sans)]">
             Please enter at least 25 characters so we can understand your feedback*
           </p>
@@ -485,21 +448,13 @@ function StepTwoContent({ formData, setFormData, onNext }: {
 }
 
 // Step 3 Content - Visa questions (lawyer + visa type)
-function StepThreeContent({ formData, setFormData, onNext }: { 
+function StepThreeContent({ formData, updateCompanyProvidesLawyer, updateVisaType, onNext, canContinue }: { 
   formData: CancellationFormData; 
-  setFormData: React.Dispatch<React.SetStateAction<CancellationFormData>>;
+  updateCompanyProvidesLawyer: (value: boolean) => void;
+  updateVisaType: (value: VisaType) => void;
   onNext: () => void;
+  canContinue: boolean;
 }) {
-  const handleLawyerResponse = (value: boolean) => {
-    setFormData(prev => ({ ...prev, companyProvidesLawyer: value }));
-  };
-
-  const handleVisaType = (value: VisaType) => {
-    setFormData(prev => ({ ...prev, visaType: value }));
-  };
-
-  const canContinue = formData.companyProvidesLawyer !== null && 
-                     (formData.viaMigrateMate ? formData.visaType !== null : true);
 
   const getTitle = () => {
     if (formData.viaMigrateMate) {
@@ -523,7 +478,7 @@ function StepThreeContent({ formData, setFormData, onNext }: {
         <RadioButtonGroup 
           question="Is your company providing an immigration lawyer to help with your visa?*"
           selectedValue={formData.companyProvidesLawyer}
-          onSelect={handleLawyerResponse}
+          onSelect={updateCompanyProvidesLawyer}
           name="companyProvidesLawyer"
         />
 
@@ -535,7 +490,7 @@ function StepThreeContent({ formData, setFormData, onNext }: {
             <input
               type="text"
               value={formData.visaType || ''}
-              onChange={(e) => handleVisaType(e.target.value as VisaType)}
+              onChange={(e) => updateVisaType(e.target.value as VisaType)}
               placeholder="e.g., H-1B, O-1, EB-1, EB-2, TN, etc."
               className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none font-[family-name:var(--font-dm-sans)] text-black"
             />
@@ -639,21 +594,11 @@ function FinalContent({ formData, onFinish }: {
 }
 
 // Still Looking Step 1 Content - Offer content
-function StillLookingStepOneContent({ formData, setFormData, onOfferAccepted, onOfferDeclined }: { 
-  formData: CancellationFormData; 
-  setFormData: React.Dispatch<React.SetStateAction<CancellationFormData>>;
+function StillLookingStepOneContent({ formData, onOfferAccepted, onOfferDeclined }: { 
+  formData: any; 
   onOfferAccepted: () => void;
   onOfferDeclined: () => void;
 }) {
-  const handleOfferAccepted = () => {
-    setFormData(prev => ({ ...prev, offerAccepted: true }));
-    onOfferAccepted();
-  };
-
-  const handleOfferDeclined = () => {
-    setFormData(prev => ({ ...prev, offerAccepted: false }));
-    onOfferDeclined();
-  };
 
   return (
     <>
@@ -673,7 +618,7 @@ function StillLookingStepOneContent({ formData, setFormData, onOfferAccepted, on
         </div>
         
         <OfferButton 
-          onAccept={handleOfferAccepted}
+          onAccept={onOfferAccepted}
           showPrice={false}
           className="mb-1 mt-3"
         />
@@ -684,7 +629,7 @@ function StillLookingStepOneContent({ formData, setFormData, onOfferAccepted, on
       <hr className="border-gray-300 mb-6" />
 
       <GrayButton
-        onClick={handleOfferDeclined}
+        onClick={onOfferDeclined}
       >
         No thanks
       </GrayButton>
@@ -730,32 +675,15 @@ function StillLookingOfferAcceptedContent({ onFinish }: {
 }
 
 // Still Looking Step 2 Content - Usage questions (if offer declined)
-function StillLookingStepTwoContent({ formData, setFormData, onNext, onOfferAccepted }: { 
+function StillLookingStepTwoContent({ formData, updateStillLookingRolesApplied, updateStillLookingCompaniesEmailed, updateStillLookingCompaniesInterviewed, onNext, onOfferAccepted, canContinue }: { 
   formData: CancellationFormData; 
-  setFormData: React.Dispatch<React.SetStateAction<CancellationFormData>>;
+  updateStillLookingRolesApplied: (value: string) => void;
+  updateStillLookingCompaniesEmailed: (value: string) => void;
+  updateStillLookingCompaniesInterviewed: (value: string) => void;
   onNext: () => void;
   onOfferAccepted: () => void;
+  canContinue: boolean;
 }) {
-  const handleRolesApplied = (value: string) => {
-    setFormData(prev => ({ ...prev, stillLookingRolesApplied: value }));
-  };
-
-  const handleCompaniesEmailed = (value: string) => {
-    setFormData(prev => ({ ...prev, stillLookingCompaniesEmailed: value }));
-  };
-
-  const handleCompaniesInterviewed = (value: string) => {
-    setFormData(prev => ({ ...prev, stillLookingCompaniesInterviewed: value }));
-  };
-
-  const canContinue = formData.stillLookingRolesApplied !== null && 
-                     formData.stillLookingCompaniesEmailed !== null && 
-                     formData.stillLookingCompaniesInterviewed !== null;
-
-  const handleOfferAccepted = () => {
-    setFormData(prev => ({ ...prev, offerAccepted: true }));
-    onOfferAccepted();
-  };
 
   return (
     <>
@@ -766,28 +694,28 @@ function StillLookingStepTwoContent({ formData, setFormData, onNext, onOfferAcce
           question="How many roles did you apply for through Migrate Mate?"
           options={['0', '1 - 5', '6 - 20', '20+']}
           selectedValue={formData.stillLookingRolesApplied}
-          onSelect={handleRolesApplied}
+          onSelect={updateStillLookingRolesApplied}
         />
 
         <ButtonGrid 
           question="How many companies did you email directly?"
           options={['0', '1 - 5', '6 - 20', '20+']}
           selectedValue={formData.stillLookingCompaniesEmailed}
-          onSelect={handleCompaniesEmailed}
+          onSelect={updateStillLookingCompaniesEmailed}
         />
 
         <ButtonGrid 
           question="How many different companies did you interview with?"
           options={['0', '1 - 2', '3 - 5', '5+']}
           selectedValue={formData.stillLookingCompaniesInterviewed}
-          onSelect={handleCompaniesInterviewed}
+          onSelect={updateStillLookingCompaniesInterviewed}
         />
 
         <hr className="border-gray-300 my-6" />
         
         <div className="space-y-3">
           <OfferButton 
-            onAccept={handleOfferAccepted}
+            onAccept={onOfferAccepted}
             showPrice={true}
           />
           
@@ -809,39 +737,19 @@ function StillLookingStepTwoContent({ formData, setFormData, onNext, onOfferAcce
 }
 
 // Still Looking Step 3 Content - Cancellation reason
-function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAccepted }: { 
+function StillLookingStepThreeContent({ formData, updateCancellationReason, updateCancellationDescription, onNext, onOfferAccepted, canContinue, hasReasonError, hasDescriptionError, validateStep }: { 
   formData: CancellationFormData; 
-  setFormData: React.Dispatch<React.SetStateAction<CancellationFormData>>;
+  updateCancellationReason: (value: string) => void;
+  updateCancellationDescription: (value: string) => void;
   onNext: () => void;
   onOfferAccepted: () => void;
+  canContinue: boolean;
+  hasReasonError: boolean;
+  hasDescriptionError: boolean;
+  validateStep: () => boolean;
 }) {
-  const [showError, setShowError] = useState(false);
-  const handleReasonSelect = (value: string) => {
-    setFormData(prev => ({ 
-      ...prev, 
-      cancellationReason: value,
-      cancellationDescription: '' // Reset description when changing reason
-    }));
-    setShowError(false); // Clear error when selection is made
-  };
-
-  const handleDescriptionChange = (value: string) => {
-    setFormData(prev => ({ ...prev, cancellationDescription: value }));
-  };
-
-  const canContinue = formData.cancellationReason !== null && 
-                     (formData.cancellationReason === 'Too expensive' 
-                       ? formData.cancellationDescription.trim().length > 0
-                       : formData.cancellationDescription.trim().length >= 25);
-
-  const handleOfferAccepted = () => {
-    setFormData(prev => ({ ...prev, offerAccepted: true }));
-    onOfferAccepted();
-  };
-
   const handleContinue = () => {
-    if (!canContinue) {
-      setShowError(true);
+    if (!validateStep()) {
       return;
     }
     onNext();
@@ -882,7 +790,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
         Please take a minute to let us know why:
       </p>
 
-      {showError && !formData.cancellationReason && (
+      {hasReasonError && !formData.cancellationReason && (
         <p className="text-sm text-red-500 mb-4 font-[family-name:var(--font-dm-sans)]">
           To help us understand your experience, please select a reason for cancelling*
         </p>
@@ -899,7 +807,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
                     type="radio"
                     name="cancellationReason"
                     checked={false}
-                    onChange={() => handleReasonSelect(option)}
+                    onChange={() => updateCancellationReason(option)}
                     className="sr-only"
                   />
                   <div className="w-6 h-6 rounded-full border-2 bg-gray-200 border-gray-300 flex items-center justify-center transition-all">
@@ -924,7 +832,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
                 {selectedOption}
               </span>
               <button
-                onClick={() => handleReasonSelect('')}
+                onClick={() => updateCancellationReason('')}
                 className="text-gray-400 hover:text-gray-600 p-1"
                 aria-label="Change selection"
               >
@@ -942,7 +850,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
                 <input
                   type="text"
                   value={formData.cancellationDescription}
-                  onChange={(e) => handleDescriptionChange(e.target.value)}
+                  onChange={(e) => updateCancellationDescription(e.target.value)}
                   placeholder="e.g., $15/month"
                   className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none font-[family-name:var(--font-dm-sans)] text-black"
                 />
@@ -950,7 +858,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
             ) : (
               <TextareaField 
                 value={formData.cancellationDescription}
-                onChange={handleDescriptionChange}
+                onChange={updateCancellationDescription}
                 placeholder="Help us understand your experience better..."
                 minLength={25}
                 height="h-32"
@@ -958,7 +866,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
               />
             )}
 
-            {showError && formData.cancellationReason && formData.cancellationReason !== 'Too expensive' && formData.cancellationDescription.trim().length < 25 && (
+            {hasDescriptionError && formData.cancellationReason && formData.cancellationReason !== 'Too expensive' && formData.cancellationDescription.trim().length < 25 && (
               <p className="text-sm text-red-500 mt-2 font-[family-name:var(--font-dm-sans)]">
                 Please enter at least 25 characters so we can understand your feedback*
               </p>
@@ -970,7 +878,7 @@ function StillLookingStepThreeContent({ formData, setFormData, onNext, onOfferAc
         
         <div className="space-y-3">
           <OfferButton 
-            onAccept={handleOfferAccepted}
+            onAccept={onOfferAccepted}
             showPrice={true}
           />
           
@@ -1040,221 +948,44 @@ export default function CancellationPopup({
   onClose
 }: CancellationPopupProps) {
   
-  const initialFormData: CancellationFormData = {
-    flowType: 'initial',
-    currentStep: 1,
-    viaMigrateMate: null,
-    rolesAppliedCount: null,
-    companiesEmailedCount: null,
-    companiesInterviewedCount: null,
-    feedback: '',
-    companyProvidesLawyer: null,
-    visaType: null,
-    offerAccepted: null,
-    stillLookingRolesApplied: null,
-    stillLookingCompaniesEmailed: null,
-    stillLookingCompaniesInterviewed: null,
-    cancellationReason: null,
-    cancellationDescription: '',
-    timestamp: new Date()
-  };
-
-  const [formData, setFormData] = useState<CancellationFormData>(initialFormData);
-
-  // Reset form data to initial state
-  const resetForm = () => {
-    setFormData({
-      ...initialFormData,
-      timestamp: new Date() // Update timestamp for new session
-    });
-  };
+  // Initialize hooks
+  const formHook = useCancellationForm();
+  const { logPopupOpened, logPopupClosed } = useCancellationLogging();
+  const validation = useFormValidation();
+  
+  const flowHook = useCancellationFlow({
+    formData: formHook.formData,
+    setCurrentStep: formHook.setCurrentStep,
+    setInitialFlow: formHook.setInitialFlow,
+    setCompletedState: formHook.setCompletedState,
+    setOfferAcceptedState: formHook.setOfferAcceptedState,
+    updateFormData: formHook.updateFormData
+  });
 
   // Handle popup close with state reset
   const handleClose = () => {
-    console.log('Popup closed - resetting form data');
-    resetForm();
+    logPopupClosed();
+    formHook.resetForm();
     onClose();
   };
 
   // Reset form when popup opens
   useEffect(() => {
     if (isOpen) {
-      resetForm();
-      console.log('Popup opened - form data reset for new session');
+      formHook.resetForm();
+      logPopupOpened();
     }
-  }, [isOpen]);
-
-  // Handle "Yes, I found a job" selection
-  const handleJobFound = () => {
-    setFormData(prev => ({
-      ...prev,
-      flowType: 'jobFound',
-      currentStep: 1
-    }));
-  };
-
-  // Handle "Still looking" selection
-  const handleStillLooking = () => {
-    setFormData(prev => ({
-      ...prev,
-      flowType: 'stillLooking',
-      currentStep: 1
-    }));
-  };
-
-  // Handle back button navigation
-  const handleBack = () => {
-    if (formData.currentStep === 1) {
-      setFormData(prev => ({
-        ...prev,
-        flowType: 'initial'
-      }));
-    } else if (typeof formData.currentStep === 'number' && formData.currentStep > 1) {
-      setFormData(prev => ({
-        ...prev,
-        currentStep: (prev.currentStep as number - 1) as StepNumber
-      }));
-    }
-  };
-
-  // Handle next step navigation with data logging
-  const handleNext = () => {
-    if (typeof formData.currentStep === 'number' && formData.currentStep < 3) {
-      const nextStep = (formData.currentStep + 1) as StepNumber;
-      
-      // Log step completion for analytics
-      console.log(`Step ${formData.currentStep} completed:`, {
-        step: formData.currentStep,
-        data: formData.currentStep === 1 ? {
-          viaMigrateMate: formData.viaMigrateMate,
-          rolesApplied: formData.rolesAppliedCount,
-          companiesEmailed: formData.companiesEmailedCount,
-          companiesInterviewed: formData.companiesInterviewedCount
-        } : formData.currentStep === 2 ? {
-          feedback: formData.feedback,
-          feedbackLength: formData.feedback.length
-        } : {}
-      });
-      
-      setFormData(prev => ({
-        ...prev,
-        currentStep: nextStep
-      }));
-    } else if (formData.currentStep === 3) {
-      // Save data before moving to final step
-      const finalData: CancellationFormData = {
-        ...formData,
-        currentStep: 'final' as StepNumber,
-        completedAt: new Date()
-      };
-      
-      // Store the collected data (for now just console.log, later can be sent to API)
-      console.log('Cancellation Flow Data Collected:', {
-        flowType: finalData.flowType,
-        viaMigrateMate: finalData.viaMigrateMate,
-        jobSearchData: {
-          rolesApplied: finalData.rolesAppliedCount,
-          companiesEmailed: finalData.companiesEmailedCount,
-          companiesInterviewed: finalData.companiesInterviewedCount
-        },
-        feedback: finalData.feedback,
-        visaData: {
-          companyProvidesLawyer: finalData.companyProvidesLawyer,
-          visaType: finalData.visaType
-        },
-        timestamps: {
-          started: finalData.timestamp,
-          completed: finalData.completedAt
-        }
-      });
-      
-      setFormData(finalData);
-    }
-  };
-
-  // Handle stillLooking flow navigation
-  const handleStillLookingOfferAccepted = () => {
-    const offerAcceptedData: CancellationFormData = {
-      ...formData,
-      offerAccepted: true,
-      currentStep: 'offerAccepted' as StepNumber,
-      completedAt: new Date()
-    };
-    
-    // Log offer acceptance
-    console.log('Still Looking Offer Accepted:', {
-      flowType: offerAcceptedData.flowType,
-      offerAccepted: offerAcceptedData.offerAccepted,
-      timestamp: offerAcceptedData.timestamp,
-      completedAt: offerAcceptedData.completedAt
-    });
-    
-    setFormData(offerAcceptedData);
-  };
-
-  const handleStillLookingNext = () => {
-    if (typeof formData.currentStep === 'number' && formData.currentStep < 3) {
-      const nextStep = (formData.currentStep + 1) as StepNumber;
-      
-      // Log step completion for analytics
-      console.log(`Still Looking Step ${formData.currentStep} completed:`, {
-        step: formData.currentStep,
-        data: formData.currentStep === 1 ? {
-          offerAccepted: formData.offerAccepted
-        } : formData.currentStep === 2 ? {
-          rolesApplied: formData.stillLookingRolesApplied,
-          companiesEmailed: formData.stillLookingCompaniesEmailed,
-          companiesInterviewed: formData.stillLookingCompaniesInterviewed
-        } : {}
-      });
-      
-      setFormData(prev => ({
-        ...prev,
-        currentStep: nextStep
-      }));
-    } else if (formData.currentStep === 3) {
-      // Save data before moving to final step
-      const finalData: CancellationFormData = {
-        ...formData,
-        currentStep: 'final' as StepNumber,
-        completedAt: new Date()
-      };
-      
-      // Store the collected data
-      console.log('Still Looking Flow Data Collected:', {
-        flowType: finalData.flowType,
-        offerAccepted: finalData.offerAccepted,
-        usageData: {
-          rolesApplied: finalData.stillLookingRolesApplied,
-          companiesEmailed: finalData.stillLookingCompaniesEmailed,
-          companiesInterviewed: finalData.stillLookingCompaniesInterviewed
-        },
-        cancellationReason: finalData.cancellationReason,
-        cancellationDescription: finalData.cancellationDescription,
-        timestamps: {
-          started: finalData.timestamp,
-          completed: finalData.completedAt
-        }
-      });
-      
-      setFormData(finalData);
-    }
-  };
-
-  // Get dynamic step title based on current state
-  const getStepTitle = () => {
-    if (formData.flowType === 'initial') return 'Subscription Cancellation';
-    if (formData.currentStep === 'final') return 'Subscription Cancelled';
-    return `Step ${formData.currentStep} of 3`;
-  };
+  }, [isOpen, formHook.resetForm, logPopupOpened]);
 
   // Render content based on current flow and step
   const renderContent = (isMobile = false) => {
+    const { formData } = formHook;
+    
     if (formData.flowType === 'initial') {
       return (
         <CancellationContent 
-          onJobFound={handleJobFound}
-          onStillLooking={handleStillLooking}
+          onJobFound={formHook.setJobFoundFlow}
+          onStillLooking={formHook.setStillLookingFlow}
           isMobile={isMobile}
         />
       );
@@ -1263,24 +994,33 @@ export default function CancellationPopup({
         return (
           <StepOneContent 
             formData={formData}
-            setFormData={setFormData}
-            onNext={handleNext}
+            updateViaMigrateMate={formHook.updateViaMigrateMate}
+            updateRolesApplied={formHook.updateRolesApplied}
+            updateCompaniesEmailed={formHook.updateCompaniesEmailed}
+            updateCompaniesInterviewed={formHook.updateCompaniesInterviewed}
+            onNext={flowHook.handleJobFoundNext}
+            canContinue={validation.canJobFoundStep1Continue(formData)}
           />
         );
       } else if (formData.currentStep === 2) {
         return (
           <StepTwoContent 
             formData={formData}
-            setFormData={setFormData}
-            onNext={handleNext}
+            updateFeedback={formHook.updateFeedback}
+            onNext={flowHook.handleJobFoundNext}
+            canContinue={validation.canJobFoundStep2Continue(formData)}
+            hasError={validation.hasFieldError('feedback')}
+            clearError={() => validation.clearError('feedback')}
           />
         );
       } else if (formData.currentStep === 3) {
         return (
           <StepThreeContent 
             formData={formData}
-            setFormData={setFormData}
-            onNext={handleNext}
+            updateCompanyProvidesLawyer={formHook.updateCompanyProvidesLawyer}
+            updateVisaType={formHook.updateVisaType}
+            onNext={flowHook.handleJobFoundNext}
+            canContinue={validation.canJobFoundStep3Continue(formData)}
           />
         );
       } else if (formData.currentStep === 'final') {
@@ -1296,27 +1036,34 @@ export default function CancellationPopup({
         return (
           <StillLookingStepOneContent 
             formData={formData}
-            setFormData={setFormData}
-            onOfferAccepted={handleStillLookingOfferAccepted}
-            onOfferDeclined={() => setFormData(prev => ({ ...prev, currentStep: 2 }))}
+            onOfferAccepted={flowHook.handleStillLookingOfferAccepted}
+            onOfferDeclined={flowHook.handleStillLookingOfferDeclined}
           />
         );
       } else if (formData.currentStep === 2) {
         return (
           <StillLookingStepTwoContent 
             formData={formData}
-            setFormData={setFormData}
-            onNext={handleStillLookingNext}
-            onOfferAccepted={handleStillLookingOfferAccepted}
+            updateStillLookingRolesApplied={formHook.updateStillLookingRolesApplied}
+            updateStillLookingCompaniesEmailed={formHook.updateStillLookingCompaniesEmailed}
+            updateStillLookingCompaniesInterviewed={formHook.updateStillLookingCompaniesInterviewed}
+            onNext={flowHook.handleStillLookingNext}
+            onOfferAccepted={flowHook.handleStillLookingOfferAccepted}
+            canContinue={validation.canStillLookingStep2Continue(formData)}
           />
         );
       } else if (formData.currentStep === 3) {
         return (
           <StillLookingStepThreeContent 
             formData={formData}
-            setFormData={setFormData}
-            onNext={handleStillLookingNext}
-            onOfferAccepted={handleStillLookingOfferAccepted}
+            updateCancellationReason={formHook.updateCancellationReason}
+            updateCancellationDescription={formHook.updateCancellationDescription}
+            onNext={flowHook.handleStillLookingNext}
+            onOfferAccepted={flowHook.handleStillLookingOfferAccepted}
+            canContinue={validation.canStillLookingStep3Continue(formData)}
+            hasReasonError={validation.hasFieldError('cancellationReason')}
+            hasDescriptionError={validation.hasFieldError('cancellationDescription')}
+            validateStep={() => validation.validateStillLookingStep3(formData)}
           />
         );
       } else if (formData.currentStep === 'offerAccepted') {
@@ -1366,9 +1113,9 @@ export default function CancellationPopup({
               </svg>
             </button>
           </div>
-          {((formData.flowType === 'jobFound' || formData.flowType === 'stillLooking') && typeof formData.currentStep === 'number') && (
+          {flowHook.shouldShowProgressBar() && (
             <div className="flex justify-start">
-              <ProgressBar currentStep={formData.currentStep} />
+              <ProgressBar currentStep={formHook.formData.currentStep as number} />
             </div>
           )}
         </div>
@@ -1377,7 +1124,7 @@ export default function CancellationPopup({
           {/* Mobile Scrollable Content */}
           <div className="flex-1 overflow-y-auto">
             {/* Mobile Image - show for initial and final states only */}
-            {(formData.flowType === 'initial' || formData.currentStep === 'final') && (
+            {(formHook.formData.flowType === 'initial' || formHook.formData.currentStep === 'final') && (
               <div className="p-6 pb-0 flex flex-col justify-center min-h-0">
                 <CancellationImage isMobile={true} />
               </div>
@@ -1386,9 +1133,9 @@ export default function CancellationPopup({
             {/* Mobile Content */}
             <div className="p-6 flex flex-col justify-start min-h-0">
               {/* Mobile Back Button - Above Step Header */}
-              {(formData.flowType !== 'initial') && (
+              {flowHook.shouldShowBackButton() && (
                 <button
-                  onClick={handleBack}
+                  onClick={flowHook.handleBack}
                   className="flex items-center gap-1 text-gray-400 hover:text-gray-600 active:text-gray-800 transition-colors mb-4 self-start"
                   aria-label="Back"
                 >
@@ -1417,9 +1164,9 @@ export default function CancellationPopup({
         {/* Desktop Header */}
         <div className="flex items-center justify-between p-4 md:p-6 border-b border-gray-200 flex-shrink-0">
           <div className="w-8">
-            {(formData.flowType !== 'initial') && (
+            {flowHook.shouldShowBackButton() && (
               <button
-                onClick={handleBack}
+                onClick={flowHook.handleBack}
                 className="flex items-center gap-1 text-gray-400 hover:text-gray-600 active:text-gray-800 transition-colors p-2 -m-2"
                 aria-label="Back"
               >
@@ -1432,8 +1179,8 @@ export default function CancellationPopup({
           </div>
           <div className="flex items-center gap-4">
             <h2 className="text-lg font-semibold text-gray-800 font-[family-name:var(--font-dm-sans)]">Subscription Cancellation</h2>
-            {((formData.flowType === 'jobFound' || formData.flowType === 'stillLooking') && typeof formData.currentStep === 'number') && (
-              <ProgressBar currentStep={formData.currentStep} />
+            {flowHook.shouldShowProgressBar() && (
+              <ProgressBar currentStep={formHook.formData.currentStep as number} />
             )}
           </div>
           <button
