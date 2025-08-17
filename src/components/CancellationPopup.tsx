@@ -5,9 +5,9 @@ import { useCancellationForm, CancellationFormData, VisaType } from '../hooks/us
 import { useCancellationFlow } from '../hooks/useCancellationFlow';
 import { useCancellationLogging } from '../hooks/useCancellationLogging';
 import { useFormValidation } from '../hooks/useFormValidation';
-import { useSecureFormValidation, SecureValidationHelpers } from '../hooks/useSecureFormValidation';
-import { useCSRFProtection } from '../hooks/useCSRFProtection';
-import { sanitizeInput } from '../lib/security';
+import { useSecureFormValidation } from '../hooks/useSecureFormValidation';
+// import { useCSRFProtection } from '../hooks/useCSRFProtection';
+// import { sanitizeInput } from '../lib/security';
 
 interface CancellationPopupProps {
   isOpen: boolean;
@@ -1053,8 +1053,8 @@ export default function CancellationPopup({
   const formHook = useCancellationForm();
   const { logPopupOpened, logPopupClosed } = useCancellationLogging();
   const validation = useFormValidation();
-  const secureValidation = useSecureFormValidation();
-  const csrfProtection = useCSRFProtection();
+  // const secureValidation = useSecureFormValidation();
+  // const csrfProtection = useCSRFProtection();
   
   const flowHook = useCancellationFlow({
     formData: formHook.formData,

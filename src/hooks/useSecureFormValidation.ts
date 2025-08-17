@@ -80,16 +80,16 @@ export function useSecureFormValidation(): UseSecureFormValidationReturn {
 
     // Validate based on current flow and step
     if (formData.flowType === 'jobFound') {
-      if (formData.currentStep >= 2) {
+      if (typeof formData.currentStep === 'number' && formData.currentStep >= 2) {
         // Validate feedback field
         validationResults.push(validateField('feedback', formData.feedback));
       }
-      if (formData.currentStep >= 3 && formData.viaMigrateMate) {
+      if (typeof formData.currentStep === 'number' && formData.currentStep >= 3 && formData.viaMigrateMate) {
         // Validate visa type field
         validationResults.push(validateField('visaType', formData.visaType || ''));
       }
     } else if (formData.flowType === 'stillLooking') {
-      if (formData.currentStep >= 3) {
+      if (typeof formData.currentStep === 'number' && formData.currentStep >= 3) {
         // Validate cancellation reason
         validationResults.push(validateField('cancellationReason', formData.cancellationReason || ''));
         
