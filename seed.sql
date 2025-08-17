@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Create user_variants table for persistent A/B testing
+CREATE TABLE IF NOT EXISTS user_variants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE UNIQUE,
+  downsell_variant TEXT NOT NULL CHECK (downsell_variant IN ('A', 'B')),
+  assigned_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Create cancellations table
 CREATE TABLE IF NOT EXISTS cancellations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -29,29 +37,53 @@ CREATE TABLE IF NOT EXISTS cancellations (
   downsell_variant TEXT NOT NULL CHECK (downsell_variant IN ('A', 'B')),
   reason TEXT,
   accepted_downsell BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  
+  -- Core flow data
+  flow_type TEXT CHECK (flow_type IN ('jobFound', 'stillLooking')),
+  completed_at TIMESTAMP WITH TIME ZONE,
+  
+  -- Usage data (collected in both flows)
+  roles_applied_count TEXT CHECK (roles_applied_count IN ('0', '1 - 5', '6 - 20', '20+')),
+  companies_emailed_count TEXT CHECK (companies_emailed_count IN ('0', '1 - 5', '6 - 20', '20+')),
+  companies_interviewed_count TEXT CHECK (companies_interviewed_count IN ('0', '1 - 2', '3 - 5', '5+')),
+  
+  -- Text feedback (Job Found: improvement suggestions, Still Looking: cancellation description)
+  feedback TEXT,
+  
+  -- Job Found specific fields
+  via_migrate_mate BOOLEAN,
+  company_provides_lawyer BOOLEAN,
+  visa_type TEXT
 );
 
 -- Enable Row Level Security
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_variants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cancellations ENABLE ROW LEVEL SECURITY;
 
--- Basic RLS policies (candidates should enhance these)
-CREATE POLICY "Users can view own data" ON users
-  FOR SELECT USING (auth.uid() = id);
+-- Basic RLS policies (enhanced for mock data without authentication)
+CREATE POLICY "Allow mock access to users" ON users
+  FOR SELECT USING (true);
 
-CREATE POLICY "Users can view own subscriptions" ON subscriptions
-  FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Allow mock access to subscriptions" ON subscriptions
+  FOR SELECT USING (true);
 
-CREATE POLICY "Users can update own subscriptions" ON subscriptions
-  FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Allow mock updates to subscriptions" ON subscriptions
+  FOR UPDATE USING (true);
 
-CREATE POLICY "Users can insert own cancellations" ON cancellations
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Allow mock access to user_variants" ON user_variants
+  FOR SELECT USING (true);
 
-CREATE POLICY "Users can view own cancellations" ON cancellations
-  FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Allow mock inserts to user_variants" ON user_variants
+  FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "Allow mock inserts to cancellations" ON cancellations
+  FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "Allow mock access to cancellations" ON cancellations
+  FOR SELECT USING (true);
 
 -- Seed data
 INSERT INTO users (id, email) VALUES

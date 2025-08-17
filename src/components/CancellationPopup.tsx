@@ -5,10 +5,14 @@ import { useCancellationForm, CancellationFormData, VisaType } from '../hooks/us
 import { useCancellationFlow } from '../hooks/useCancellationFlow';
 import { useCancellationLogging } from '../hooks/useCancellationLogging';
 import { useFormValidation } from '../hooks/useFormValidation';
+import { useSecureFormValidation, SecureValidationHelpers } from '../hooks/useSecureFormValidation';
+import { useCSRFProtection } from '../hooks/useCSRFProtection';
+import { sanitizeInput } from '../lib/security';
 
 interface CancellationPopupProps {
   isOpen: boolean;
   onClose: () => void;
+  userId?: string;
 }
 
 interface CancellationContentProps {
@@ -87,11 +91,28 @@ function GrayButton({
 }
 
 // Reusable Offer Button Component
-function OfferButton({ onAccept, showPrice = false, className = "" }: {
+function OfferButton({ 
+  onAccept, 
+  showPrice = false, 
+  className = "",
+  discountDescription = "50% off",
+  discountedPrice,
+  originalPrice
+}: {
   onAccept: () => void;
   showPrice?: boolean;
   className?: string;
+  discountDescription?: string;
+  discountedPrice?: number;
+  originalPrice?: number;
 }) {
+  const getButtonText = () => {
+    if (showPrice && discountedPrice !== undefined) {
+      return `Get ${discountDescription} | $${discountedPrice.toFixed(2)}`;
+    }
+    return `Get ${discountDescription}`;
+  };
+
   return (
     <button
       onClick={onAccept}
@@ -100,7 +121,7 @@ function OfferButton({ onAccept, showPrice = false, className = "" }: {
       onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#3DA55E'}
       onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#4ABF71'}
     >
-      {showPrice ? "Get 50% off | $12.50" : "Get 50% off"}
+      {getButtonText()}
     </button>
   );
 }
@@ -594,11 +615,27 @@ function FinalContent({ formData, onFinish }: {
 }
 
 // Still Looking Step 1 Content - Offer content
-function StillLookingStepOneContent({ formData, onOfferAccepted, onOfferDeclined }: { 
+function StillLookingStepOneContent({ 
+  formData, 
+  onOfferAccepted, 
+  onOfferDeclined,
+  downsellOffer
+}: { 
   formData: any; 
   onOfferAccepted: () => void;
   onOfferDeclined: () => void;
+  downsellOffer?: {
+    discountDescription: string;
+    originalPrice: number;
+    discountedPrice: number;
+  };
 }) {
+  // Fallback to hardcoded values if no downsell offer provided
+  const offer = downsellOffer || {
+    discountDescription: "50% off",
+    originalPrice: 25,
+    discountedPrice: 12.50
+  };
 
   return (
     <>
@@ -610,16 +647,23 @@ function StillLookingStepOneContent({ formData, onOfferAccepted, onOfferDeclined
 
       <div className="bg-purple-100 border-2 border-purple-300 rounded-lg p-6 mb-6 text-center">
         <h3 className="text-3xl font-semibold text-gray-800 mb-2 font-[family-name:var(--font-dm-sans)]">
-          Here's <span className="font-bold underline decoration-1 underline-offset-2">50% off</span> until you find a job.
+          Here's <span className="font-bold underline decoration-1 underline-offset-2">{offer.discountDescription}</span> until you find a job.
         </h3>
         <div className="flex items-end justify-center gap-2 mb-2">
-          <span className="text-3xl font-semibold text-purple-600 font-[family-name:var(--font-dm-sans)]">$12.50/month</span>
-          <span className="text-sm text-gray-500 line-through ml-2 font-[family-name:var(--font-dm-sans)]">$25/month</span>
+          <span className="text-3xl font-semibold text-purple-600 font-[family-name:var(--font-dm-sans)]">
+            ${offer.discountedPrice.toFixed(2)}/month
+          </span>
+          <span className="text-sm text-gray-500 line-through ml-2 font-[family-name:var(--font-dm-sans)]">
+            ${offer.originalPrice.toFixed(2)}/month
+          </span>
         </div>
         
         <OfferButton 
           onAccept={onOfferAccepted}
           showPrice={false}
+          discountDescription={offer.discountDescription}
+          discountedPrice={offer.discountedPrice}
+          originalPrice={offer.originalPrice}
           className="mb-1 mt-3"
         />
         <p className="text-sm text-gray-600 mb-1 font-[family-name:var(--font-dm-sans)]">You won't be charged until your next billing date.</p>
@@ -638,9 +682,23 @@ function StillLookingStepOneContent({ formData, onOfferAccepted, onOfferDeclined
 }
 
 // Still Looking Offer Accepted Content - Final state for accepted offers
-function StillLookingOfferAcceptedContent({ onFinish }: { 
+function StillLookingOfferAcceptedContent({ 
+  onFinish,
+  downsellOffer
+}: { 
   onFinish: () => void;
+  downsellOffer?: {
+    discountDescription: string;
+    originalPrice: number;
+    discountedPrice: number;
+  };
 }) {
+  const offer = downsellOffer || {
+    discountDescription: "50% off",
+    originalPrice: 25,
+    discountedPrice: 12.50
+  };
+
   return (
     <>
       <StepHeader title="Great choice, mate!" />
@@ -654,7 +712,7 @@ function StillLookingOfferAcceptedContent({ onFinish }: {
           You've got XX days left on your current plan.
         </p>
         <p className="text-lg md:text-lg font-semibold text-gray-700 mb-6 font-[family-name:var(--font-dm-sans)]">
-          Starting from XX date, your monthly payment will be $12.50.
+          Starting from XX date, your monthly payment will be ${offer.discountedPrice.toFixed(2)}.
         </p>
         <p className="text-sm italic text-gray-700 mb-2 font-[family-name:var(--font-dm-sans)]">
           You can cancel anytime before then.
@@ -675,7 +733,16 @@ function StillLookingOfferAcceptedContent({ onFinish }: {
 }
 
 // Still Looking Step 2 Content - Usage questions (if offer declined)
-function StillLookingStepTwoContent({ formData, updateStillLookingRolesApplied, updateStillLookingCompaniesEmailed, updateStillLookingCompaniesInterviewed, onNext, onOfferAccepted, canContinue }: { 
+function StillLookingStepTwoContent({ 
+  formData, 
+  updateStillLookingRolesApplied, 
+  updateStillLookingCompaniesEmailed, 
+  updateStillLookingCompaniesInterviewed, 
+  onNext, 
+  onOfferAccepted, 
+  canContinue,
+  downsellOffer
+}: { 
   formData: CancellationFormData; 
   updateStillLookingRolesApplied: (value: string) => void;
   updateStillLookingCompaniesEmailed: (value: string) => void;
@@ -683,7 +750,18 @@ function StillLookingStepTwoContent({ formData, updateStillLookingRolesApplied, 
   onNext: () => void;
   onOfferAccepted: () => void;
   canContinue: boolean;
+  downsellOffer?: {
+    discountDescription: string;
+    originalPrice: number;
+    discountedPrice: number;
+  };
 }) {
+  // Fallback to hardcoded values if no downsell offer provided
+  const offer = downsellOffer || {
+    discountDescription: "50% off",
+    originalPrice: 25,
+    discountedPrice: 12.50
+  };
 
   return (
     <>
@@ -717,6 +795,9 @@ function StillLookingStepTwoContent({ formData, updateStillLookingRolesApplied, 
           <OfferButton 
             onAccept={onOfferAccepted}
             showPrice={true}
+            discountDescription={offer.discountDescription}
+            discountedPrice={offer.discountedPrice}
+            originalPrice={offer.originalPrice}
           />
           
           <button
@@ -737,7 +818,18 @@ function StillLookingStepTwoContent({ formData, updateStillLookingRolesApplied, 
 }
 
 // Still Looking Step 3 Content - Cancellation reason
-function StillLookingStepThreeContent({ formData, updateCancellationReason, updateCancellationDescription, onNext, onOfferAccepted, canContinue, hasReasonError, hasDescriptionError, validateStep }: { 
+function StillLookingStepThreeContent({ 
+  formData, 
+  updateCancellationReason, 
+  updateCancellationDescription, 
+  onNext, 
+  onOfferAccepted, 
+  canContinue, 
+  hasReasonError, 
+  hasDescriptionError, 
+  validateStep,
+  downsellOffer
+}: { 
   formData: CancellationFormData; 
   updateCancellationReason: (value: string) => void;
   updateCancellationDescription: (value: string) => void;
@@ -747,6 +839,11 @@ function StillLookingStepThreeContent({ formData, updateCancellationReason, upda
   hasReasonError: boolean;
   hasDescriptionError: boolean;
   validateStep: () => boolean;
+  downsellOffer?: {
+    discountDescription: string;
+    originalPrice: number;
+    discountedPrice: number;
+  };
 }) {
   const handleContinue = () => {
     if (!validateStep()) {
@@ -880,6 +977,9 @@ function StillLookingStepThreeContent({ formData, updateCancellationReason, upda
           <OfferButton 
             onAccept={onOfferAccepted}
             showPrice={true}
+            discountDescription={downsellOffer?.discountDescription || "50% off"}
+            discountedPrice={downsellOffer?.discountedPrice || 12.50}
+            originalPrice={downsellOffer?.originalPrice || 25}
           />
           
           <button
@@ -945,13 +1045,16 @@ function StillLookingFinalContent({ onFinish }: {
 // Main popup component with state management
 export default function CancellationPopup({ 
   isOpen, 
-  onClose
+  onClose,
+  userId
 }: CancellationPopupProps) {
   
   // Initialize hooks
   const formHook = useCancellationForm();
   const { logPopupOpened, logPopupClosed } = useCancellationLogging();
   const validation = useFormValidation();
+  const secureValidation = useSecureFormValidation();
+  const csrfProtection = useCSRFProtection();
   
   const flowHook = useCancellationFlow({
     formData: formHook.formData,
@@ -959,7 +1062,9 @@ export default function CancellationPopup({
     setInitialFlow: formHook.setInitialFlow,
     setCompletedState: formHook.setCompletedState,
     setOfferAcceptedState: formHook.setOfferAcceptedState,
-    updateFormData: formHook.updateFormData
+    updateFormData: formHook.updateFormData,
+    updateDownsellVariant: formHook.updateDownsellVariant,
+    userId: userId
   });
 
   // Handle popup close with state reset
@@ -1038,6 +1143,7 @@ export default function CancellationPopup({
             formData={formData}
             onOfferAccepted={flowHook.handleStillLookingOfferAccepted}
             onOfferDeclined={flowHook.handleStillLookingOfferDeclined}
+            downsellOffer={flowHook.downsellOffer || undefined}
           />
         );
       } else if (formData.currentStep === 2) {
@@ -1050,6 +1156,7 @@ export default function CancellationPopup({
             onNext={flowHook.handleStillLookingNext}
             onOfferAccepted={flowHook.handleStillLookingOfferAccepted}
             canContinue={validation.canStillLookingStep2Continue(formData)}
+            downsellOffer={flowHook.downsellOffer || undefined}
           />
         );
       } else if (formData.currentStep === 3) {
@@ -1064,12 +1171,14 @@ export default function CancellationPopup({
             hasReasonError={validation.hasFieldError('cancellationReason')}
             hasDescriptionError={validation.hasFieldError('cancellationDescription')}
             validateStep={() => validation.validateStillLookingStep3(formData)}
+            downsellOffer={flowHook.downsellOffer || undefined}
           />
         );
       } else if (formData.currentStep === 'offerAccepted') {
         return (
           <StillLookingOfferAcceptedContent 
             onFinish={handleClose}
+            downsellOffer={flowHook.downsellOffer || undefined}
           />
         );
       } else if (formData.currentStep === 'final') {

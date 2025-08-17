@@ -1,6 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { CancellationFormData, StepNumber, FlowType } from './useCancellationForm';
 import { useCancellationLogging } from './useCancellationLogging';
+import { saveCancellation, updateSubscriptionStatus, getUserSubscription, calculateDownsellOffer, getUserVariantOrAssign, DownsellOffer } from '../lib/cancellationService';
 
 interface UseCancellationFlowProps {
   formData: CancellationFormData;
@@ -9,6 +10,8 @@ interface UseCancellationFlowProps {
   setCompletedState: () => void;
   setOfferAcceptedState: () => void;
   updateFormData: (updates: Partial<CancellationFormData>) => void;
+  updateDownsellVariant: (variant: 'A' | 'B') => void;
+  userId?: string;
 }
 
 export function useCancellationFlow({
@@ -17,9 +20,87 @@ export function useCancellationFlow({
   setInitialFlow,
   setCompletedState,
   setOfferAcceptedState,
-  updateFormData
+  updateFormData,
+  updateDownsellVariant,
+  userId
 }: UseCancellationFlowProps) {
   const { logStepCompletion, logOfferAcceptance, logJobFoundFlowData, logStillLookingFlowData } = useCancellationLogging();
+  
+  // State for subscription and downsell offer
+  const [subscription, setSubscription] = useState<any>(null);
+  const [downsellOffer, setDownsellOffer] = useState<DownsellOffer | null>(null);
+
+  // Load subscription data and generate downsell offer when user starts still looking flow
+  useEffect(() => {
+    if (formData.flowType === 'stillLooking' && userId && !subscription) {
+      const loadSubscriptionAndOffer = async () => {
+        try {
+          const userSubscription = await getUserSubscription(userId);
+          if (userSubscription) {
+            setSubscription(userSubscription);
+            
+            // Get persistent variant for this user (or assign if first time)
+            const variant = await getUserVariantOrAssign(userId);
+            const offer = calculateDownsellOffer(userSubscription.monthly_price, variant);
+            
+            setDownsellOffer(offer);
+            updateDownsellVariant(variant);
+          }
+        } catch (error) {
+          console.error('Error loading subscription for downsell offer:', error);
+        }
+      };
+      
+      loadSubscriptionAndOffer();
+    }
+  }, [formData.flowType, userId, subscription, updateDownsellVariant]);
+
+  // Save cancellation data to database
+  const saveCancellationData = useCallback(async (flowType: 'jobFound' | 'stillLooking') => {
+    if (!userId) {
+      console.warn('No userId provided, skipping database save');
+      return;
+    }
+
+    try {
+      // Get user's subscription
+      const subscription = await getUserSubscription(userId);
+      
+      if (!subscription) {
+        console.error('No active subscription found for user:', userId);
+        return;
+      }
+      
+      // Prepare cancellation data
+      const cancellationData = {
+        user_id: userId,
+        subscription_id: subscription.id,
+        downsell_variant: formData.downsellVariant || 'A' as const, // Use assigned variant or default to A
+        flow_type: flowType,
+        accepted_downsell: formData.offerAccepted || false,
+        roles_applied_count: (flowType === 'jobFound' ? formData.rolesAppliedCount : formData.stillLookingRolesApplied) || undefined,
+        companies_emailed_count: (flowType === 'jobFound' ? formData.companiesEmailedCount : formData.stillLookingCompaniesEmailed) || undefined,
+        companies_interviewed_count: (flowType === 'jobFound' ? formData.companiesInterviewedCount : formData.stillLookingCompaniesInterviewed) || undefined,
+        feedback: formData.feedback || undefined,
+        via_migrate_mate: formData.viaMigrateMate || undefined,
+        company_provides_lawyer: formData.companyProvidesLawyer || undefined,
+        visa_type: formData.visaType || undefined,
+        reason: formData.cancellationReason && formData.cancellationDescription 
+          ? `${formData.cancellationReason} - ${formData.cancellationDescription}`
+          : formData.cancellationReason || formData.cancellationDescription || undefined
+      };
+
+      // Save cancellation data
+      await saveCancellation(cancellationData);
+      
+      // Update subscription status to pending_cancellation
+      await updateSubscriptionStatus(subscription.id);
+      
+      console.log('Cancellation data saved successfully for user:', userId);
+    } catch (error) {
+      console.error('Error saving cancellation data:', error);
+    }
+  }, [formData, userId]);
 
   // Handle back button navigation
   const handleBack = useCallback(() => {
@@ -77,9 +158,12 @@ export function useCancellationFlow({
         }
       });
       
+      // Save cancellation data to database
+      saveCancellationData('jobFound');
+      
       updateFormData(finalData);
     }
-  }, [formData, setCurrentStep, updateFormData, logStepCompletion, logJobFoundFlowData]);
+  }, [formData, setCurrentStep, updateFormData, logStepCompletion, logJobFoundFlowData, saveCancellationData]);
 
   // Handle Still Looking offer acceptance
   const handleStillLookingOfferAccepted = useCallback(() => {
@@ -136,9 +220,12 @@ export function useCancellationFlow({
         }
       });
       
+      // Save cancellation data to database
+      saveCancellationData('stillLooking');
+      
       updateFormData(finalData);
     }
-  }, [formData, setCurrentStep, updateFormData, logStepCompletion, logStillLookingFlowData]);
+  }, [formData, setCurrentStep, updateFormData, logStepCompletion, logStillLookingFlowData, saveCancellationData]);
 
   // Handle offer declined in Still Looking step 1
   const handleStillLookingOfferDeclined = useCallback(() => {
@@ -175,6 +262,7 @@ export function useCancellationFlow({
     handleStillLookingOfferDeclined,
     getStepTitle,
     shouldShowProgressBar,
-    shouldShowBackButton
+    shouldShowBackButton,
+    downsellOffer
   };
 }

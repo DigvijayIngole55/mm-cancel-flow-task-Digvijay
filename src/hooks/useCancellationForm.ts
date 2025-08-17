@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { DownsellVariant } from '../lib/cancellationService';
 
 export type FlowType = 'initial' | 'jobFound' | 'stillLooking';
 export type StepNumber = 1 | 2 | 3 | 'final' | 'offerAccepted';
@@ -20,6 +21,7 @@ export interface CancellationFormData {
   stillLookingCompaniesInterviewed: string | null;
   cancellationReason: string | null;
   cancellationDescription: string;
+  downsellVariant: DownsellVariant | null;
   timestamp: Date;
   completedAt?: Date;
 }
@@ -40,6 +42,7 @@ const initialFormData: CancellationFormData = {
   stillLookingCompaniesInterviewed: null,
   cancellationReason: null,
   cancellationDescription: '',
+  downsellVariant: null,
   timestamp: new Date()
 };
 
@@ -114,6 +117,10 @@ export function useCancellationForm() {
     updateFormData({ cancellationDescription: value });
   }, [updateFormData]);
 
+  const updateDownsellVariant = useCallback((value: DownsellVariant) => {
+    updateFormData({ downsellVariant: value });
+  }, [updateFormData]);
+
   // Flow type updates
   const setJobFoundFlow = useCallback(() => {
     updateFormData({
@@ -175,6 +182,7 @@ export function useCancellationForm() {
     updateStillLookingCompaniesInterviewed,
     updateCancellationReason,
     updateCancellationDescription,
+    updateDownsellVariant,
     
     // Flow management
     setJobFoundFlow,

@@ -1,29 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import CancellationPopup from '../components/CancellationPopup';
+import { getRandomUser, getUserSubscription } from '../lib/cancellationService';
 
-// Mock user data for UI display
-const mockUser = {
-  email: 'user@example.com',
-  id: '1'
-};
-
-// Mock subscription data for UI display
-const mockSubscriptionData = {
-  status: 'active',
-  isTrialSubscription: false,
-  cancelAtPeriodEnd: false,
-  currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days from now
-  monthlyPrice: 25,
-  isUCStudent: false,
-  hasManagedAccess: false,
-  managedOrganization: null,
-  downsellAccepted: false
-};
 
 export default function ProfilePage() {
-  const [loading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
   
   // New state for settings toggle
@@ -31,6 +14,30 @@ export default function ProfilePage() {
   
   // State for cancellation popup
   const [showCancellationPopup, setShowCancellationPopup] = useState(false);
+  
+  // State for current user data from database
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentSubscription, setCurrentSubscription] = useState<any>(null);
+
+  // Fetch random user on component mount
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        // Get a random user from the database
+        const user = await getRandomUser();
+        const subscription = await getUserSubscription(user.id);
+        
+        setCurrentUser(user);
+        setCurrentSubscription(subscription);
+        setLoading(false);
+      } catch (error) {
+        console.error('Error fetching user data:', error);
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
@@ -143,7 +150,7 @@ export default function ProfilePage() {
             <div className="space-y-3">
               <div>
                 <p className="text-sm font-medium text-gray-500">Email</p>
-                <p className="mt-1 text-md text-gray-900">{mockUser.email}</p>
+                <p className="mt-1 text-md text-gray-900">{currentUser?.email || 'Loading...'}</p>
               </div>
               <div className="pt-2 space-y-3">
                 <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
@@ -156,7 +163,7 @@ export default function ProfilePage() {
                     <p className="text-sm font-medium text-gray-900">Subscription status</p>
                   </div>
                   <div className="flex items-center space-x-2">
-                    {mockSubscriptionData.status === 'active' && !mockSubscriptionData.isTrialSubscription && !mockSubscriptionData.cancelAtPeriodEnd && (
+                    {currentSubscription?.status === 'active' && (
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-medium bg-green-50 text-green-700 border border-green-200">
                         Active
                       </span>
@@ -164,7 +171,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {mockSubscriptionData.status === 'active' && !mockSubscriptionData.isTrialSubscription && !mockSubscriptionData.cancelAtPeriodEnd && (
+                {currentSubscription?.status === 'active' && (
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div className="flex items-center space-x-3">
                       <div className="flex-shrink-0">
@@ -175,7 +182,7 @@ export default function ProfilePage() {
                       <p className="text-sm font-medium text-gray-900">Next payment</p>
                     </div>
                     <p className="text-sm font-medium text-gray-900">
-                      {mockSubscriptionData.currentPeriodEnd && new Date(mockSubscriptionData.currentPeriodEnd).toLocaleDateString('en-US', {
+                      {new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', {
                         month: 'long',
                         day: 'numeric'
                       })}
@@ -276,6 +283,7 @@ export default function ProfilePage() {
       <CancellationPopup
         isOpen={showCancellationPopup}
         onClose={() => setShowCancellationPopup(false)}
+        userId={currentUser?.id}
       />
     </div>
   );

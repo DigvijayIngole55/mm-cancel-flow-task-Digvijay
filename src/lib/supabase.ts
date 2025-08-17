@@ -12,5 +12,5 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 // Server-side client with service role key for admin operations
 export const supabaseAdmin = createClient(
   supabaseUrl,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  supabaseAnonKey!
 ) 
